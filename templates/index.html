@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cat Breed AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root {
+  --bg:       #08090a;
+  --panel:    #0f1012;
+  --card:     #141619;
+  --border:   #222428;
+  --border2:  #2a2d32;
+  --amber:    #e8a020;
+  --amber2:   #f5c050;
+  --amber3:   #fad97a;
+  --text:     #edeae4;
+  --muted:    #6b6760;
+  --muted2:   #9a9590;
+  --red:      #c05050;
+  --green:    #4e9e6a;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Outfit', sans-serif;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+/* ── NOISE TEXTURE ── */
+body::after {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;
+  z-index:9999;
+  opacity:0.6;
+}
+
+/* ── AMBIENT GLOW ── */
+.glow {
+  position:fixed;
+  border-radius:50%;
+  filter:blur(120px);
+  pointer-events:none;
+  z-index:0;
+}
+.glow-1 { width:500px;height:400px;background:rgba(232,160,32,0.06);top:-100px;left:50%;transform:translateX(-50%); }
+.glow-2 { width:300px;height:300px;background:rgba(232,160,32,0.04);bottom:0;right:-50px; }
+
+/* ── LAYOUT ── */
+.page { position:relative;z-index:1;max-width:960px;margin:0 auto;padding:56px 24px 100px; }
+
+/* ── HEADER ── */
+header { text-align:center; margin-bottom:64px; }
+
+.logo-wrap {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:72px;height:72px;
+  background:linear-gradient(135deg,rgba(232,160,32,0.15),rgba(232,160,32,0.05));
+  border:1px solid rgba(232,160,32,0.2);
+  border-radius:20px;
+  font-size:2rem;
+  margin-bottom:24px;
+  animation: bob 4s ease-in-out infinite;
+}
+@keyframes bob { 0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-6px) rotate(3deg)} }
+
+h1 {
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(2.4rem,5vw,3.8rem);
+  font-weight:700;
+  letter-spacing:-0.02em;
+  line-height:1.1;
+  background:linear-gradient(160deg, var(--amber3) 0%, var(--amber) 50%, #c87820 100%);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  margin-bottom:12px;
+}
+
+.tagline { color:var(--muted2); font-size:1rem; font-weight:300; letter-spacing:0.06em; }
+.badge {
+  display:inline-block;
+  margin-top:16px;
+  background:rgba(232,160,32,0.1);
+  border:1px solid rgba(232,160,32,0.2);
+  color:var(--amber2);
+  font-size:0.78rem;
+  font-weight:500;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  padding:5px 14px;
+  border-radius:99px;
+}
+
+/* ── MAIN CARD ── */
+.main-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:24px;
+  overflow:hidden;
+  margin-bottom:24px;
+}
+
+/* ── DROP ZONE ── */
+.drop-zone {
+  padding:56px 40px;
+  text-align:center;
+  cursor:pointer;
+  position:relative;
+  transition:background 0.25s;
+  border-bottom:1px solid var(--border);
+}
+.drop-zone:hover, .drop-zone.over { background:rgba(232,160,32,0.03); }
+.drop-zone.over { border-color:var(--amber); }
+
+.drop-zone input[type=file] {
+  position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;
+}
+
+.upload-ring {
+  width:88px;height:88px;
+  border:2px dashed var(--border2);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;
+  margin:0 auto 20px;
+  transition:border-color 0.25s;
+}
+.drop-zone:hover .upload-ring, .drop-zone.over .upload-ring { border-color:var(--amber); }
+
+.drop-title { font-size:1.1rem; font-weight:500; margin-bottom:6px; }
+.drop-sub   { font-size:0.85rem; color:var(--muted2); }
+
+/* ── PREVIEW ── */
+#preview-section {
+  display:none;
+  padding:32px 40px;
+  border-bottom:1px solid var(--border);
+  display:none;
+  align-items:center;
+  gap:28px;
+}
+#preview-img {
+  width:120px;height:120px;
+  object-fit:cover;
+  border-radius:14px;
+  border:1px solid var(--border2);
+  flex-shrink:0;
+}
+.preview-info { flex:1; }
+.preview-name { font-weight:500; font-size:0.95rem; margin-bottom:4px; word-break:break-all; }
+.preview-meta { font-size:0.82rem; color:var(--muted2); }
+.clear-btn {
+  background:transparent;
+  border:1px solid var(--border2);
+  color:var(--muted2);
+  padding:6px 14px;
+  border-radius:8px;
+  cursor:pointer;
+  font-size:0.82rem;
+  font-family:'Outfit',sans-serif;
+  transition:all 0.2s;
+  flex-shrink:0;
+}
+.clear-btn:hover { border-color:var(--red); color:var(--red); }
+
+/* ── ACTIONS ── */
+.actions { padding:24px 40px; }
+.predict-btn {
+  width:100%;
+  padding:15px;
+  background:linear-gradient(135deg, var(--amber) 0%, var(--amber2) 50%, var(--amber3) 100%);
+  color:#1a1200;
+  font-family:'Outfit',sans-serif;
+  font-size:1rem;
+  font-weight:600;
+  border:none;
+  border-radius:12px;
+  cursor:pointer;
+  letter-spacing:0.04em;
+  transition:all 0.25s;
+  position:relative;
+  overflow:hidden;
+}
+.predict-btn::after {
+  content:'';
+  position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.15),transparent);
+  transform:translateX(-100%);
+  transition:transform 0.5s;
+}
+.predict-btn:hover::after { transform:translateX(100%); }
+.predict-btn:hover { transform:translateY(-2px); box-shadow:0 12px 40px rgba(232,160,32,0.25); }
+.predict-btn:active { transform:translateY(0); }
+.predict-btn:disabled { opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; }
+
+/* ── ERROR ── */
+.error {
+  display:none;
+  margin:0 40px 20px;
+  padding:14px 18px;
+  background:rgba(192,80,80,0.08);
+  border:1px solid rgba(192,80,80,0.25);
+  border-radius:10px;
+  color:var(--red);
+  font-size:0.88rem;
+}
+
+/* ── LOADING ── */
+#loading {
+  display:none;
+  padding:48px;
+  text-align:center;
+}
+.spinner-ring {
+  width:48px;height:48px;
+  border:3px solid var(--border2);
+  border-top-color:var(--amber);
+  border-radius:50%;
+  animation:spin 0.7s linear infinite;
+  margin:0 auto 16px;
+}
+@keyframes spin { to{transform:rotate(360deg)} }
+.loading-text { color:var(--muted2); font-size:0.9rem; }
+
+/* ── RESULTS ── */
+#results {
+  display:none;
+  animation:rise 0.45s cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes rise { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+.result-hero {
+  padding:36px 40px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  gap:24px;
+  background:linear-gradient(135deg,rgba(232,160,32,0.06),transparent);
+}
+
+.result-thumb {
+  width:100px;height:100px;
+  object-fit:cover;
+  border-radius:14px;
+  border:1px solid rgba(232,160,32,0.25);
+  flex-shrink:0;
+}
+
+.result-breed-name {
+  font-family:'Cormorant Garamond',serif;
+  font-size:clamp(1.6rem,3vw,2.4rem);
+  font-weight:700;
+  color:var(--amber2);
+  text-transform:capitalize;
+  margin-bottom:4px;
+  line-height:1.2;
+}
+
+.result-conf-label { font-size:0.82rem; color:var(--muted2); letter-spacing:0.06em; text-transform:uppercase; }
+
+/* Confidence bar */
+.conf-section { padding:28px 40px; border-bottom:1px solid var(--border); }
+.conf-header  { display:flex;justify-content:space-between;align-items:center;margin-bottom:10px; }
+.conf-title   { font-size:0.78rem;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase; }
+.conf-pct     { font-size:1.1rem;font-weight:600;color:var(--amber2); }
+.conf-track   { height:8px;background:var(--border);border-radius:99px;overflow:hidden; }
+.conf-fill    { height:100%;background:linear-gradient(90deg,var(--amber),var(--amber3));border-radius:99px;width:0%;transition:width 1s cubic-bezier(0.16,1,0.3,1); }
+
+/* Top 5 */
+.top5-section { padding:28px 40px; }
+.section-label { font-size:0.78rem;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:18px; }
+
+.breed-row {
+  display:grid;
+  grid-template-columns:24px 1fr auto auto;
+  align-items:center;
+  gap:12px;
+  margin-bottom:14px;
+}
+.breed-rank {
+  width:24px;height:24px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.72rem;
+  border-radius:50%;
+  color:var(--muted);
+  background:var(--border);
+}
+.breed-rank.gold { background:rgba(232,160,32,0.2);color:var(--amber2);font-weight:600; }
+.breed-name { font-size:0.92rem;text-transform:capitalize; }
+.breed-bar-wrap { width:100px;height:5px;background:var(--border);border-radius:99px;overflow:hidden; }
+.breed-bar { height:100%;border-radius:99px;background:var(--amber);opacity:0.5;transition:width 0.8s cubic-bezier(0.16,1,0.3,1); }
+.breed-row:first-child .breed-bar { opacity:1; }
+.breed-pct { font-size:0.82rem;color:var(--muted2);min-width:42px;text-align:right; }
+
+/* Try again */
+.try-again { padding:20px 40px 28px;border-top:1px solid var(--border);text-align:center; }
+.try-again-btn {
+  background:transparent;
+  border:1px solid var(--border2);
+  color:var(--muted2);
+  padding:10px 28px;
+  border-radius:99px;
+  cursor:pointer;
+  font-family:'Outfit',sans-serif;
+  font-size:0.88rem;
+  transition:all 0.2s;
+}
+.try-again-btn:hover { border-color:var(--amber);color:var(--amber); }
+
+/* ── FOOTER ── */
+footer { text-align:center;margin-top:56px;color:var(--muted);font-size:0.78rem;letter-spacing:0.06em; }
+footer em { color:var(--amber);font-style:normal; }
+</style>
+</head>
+<body>
+
+<div class="glow glow-1"></div>
+<div class="glow glow-2"></div>
+
+<div class="page">
+  <header>
+    <div class="logo-wrap">🐱</div>
+    <h1>Cat Breed AI</h1>
+    <p class="tagline">Upload a photo — our model identifies the breed instantly</p>
+    <span class="badge">{{ num_breeds }} breeds · ResNet18 · PyTorch</span>
+  </header>
+
+  <!-- Upload card -->
+  <div class="main-card" id="upload-card">
+
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" accept="image/*">
+      <div class="upload-ring">📷</div>
+      <p class="drop-title">Drop your cat photo here</p>
+      <p class="drop-sub">or click to browse &nbsp;·&nbsp; JPG · PNG · WEBP</p>
+    </div>
+
+    <div id="preview-section" style="display:none; padding:32px 40px; border-bottom:1px solid var(--border); align-items:center; gap:28px; flex-direction:row;">
+      <img id="preview-img" src="" alt="Preview">
+      <div class="preview-info">
+        <div class="preview-name" id="preview-name"></div>
+        <div class="preview-meta" id="preview-meta"></div>
+      </div>
+      <button class="clear-btn" onclick="resetUpload()">✕ Remove</button>
+    </div>
+
+    <div class="error" id="error-box"></div>
+
+    <div class="actions">
+      <button class="predict-btn" id="predict-btn" disabled onclick="predict()">
+        Identify Breed →
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="main-card" id="loading" style="display:none;">
+    <div style="padding:56px; text-align:center;">
+      <div class="spinner-ring"></div>
+      <p class="loading-text">Analysing your cat...</p>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="main-card" id="results" style="display:none;">
+
+    <div class="result-hero">
+      <img class="result-thumb" id="result-thumb" src="" alt="">
+      <div>
+        <div class="result-breed-name" id="r-breed">—</div>
+        <div class="result-conf-label">Top prediction</div>
+      </div>
+    </div>
+
+    <div class="conf-section">
+      <div class="conf-header">
+        <span class="conf-title">Confidence</span>
+        <span class="conf-pct" id="r-pct">—</span>
+      </div>
+      <div class="conf-track">
+        <div class="conf-fill" id="conf-fill"></div>
+      </div>
+    </div>
+
+    <div class="top5-section">
+      <div class="section-label">Top 5 Predictions</div>
+      <div id="top5-list"></div>
+    </div>
+
+    <div class="try-again">
+      <button class="try-again-btn" onclick="resetAll()">↑ Try another photo</button>
+    </div>
+  </div>
+
+  <footer>
+    Powered by <em>ResNet18</em> · Fine-tuned on Cat Breeds Dataset · Flask API
+  </footer>
+</div>
+
+<script>
+const fileInput     = document.getElementById('file-input');
+const dropZone      = document.getElementById('drop-zone');
+const previewSec    = document.getElementById('preview-section');
+const previewImg    = document.getElementById('preview-img');
+const previewName   = document.getElementById('preview-name');
+const previewMeta   = document.getElementById('preview-meta');
+const predictBtn    = document.getElementById('predict-btn');
+const uploadCard    = document.getElementById('upload-card');
+const loadingCard   = document.getElementById('loading');
+const resultsCard   = document.getElementById('results');
+const errorBox      = document.getElementById('error-box');
+
+let currentFile = null;
+let previewURL  = null;
+
+// File select
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+// Drag & drop
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', ()  => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('over');
+  handleFile(e.dataTransfer.files[0]);
+});
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  currentFile = file;
+  previewURL  = URL.createObjectURL(file);
+  previewImg.src      = previewURL;
+  previewName.textContent = file.name;
+  previewMeta.textContent = `${(file.size/1024).toFixed(1)} KB · ${file.type}`;
+  previewSec.style.display = 'flex';
+  predictBtn.disabled = false;
+  errorBox.style.display = 'none';
+}
+
+function resetUpload() {
+  currentFile = null;
+  fileInput.value = '';
+  previewSec.style.display = 'none';
+  predictBtn.disabled = true;
+}
+
+async function predict() {
+  if (!currentFile) return;
+  predictBtn.disabled = true;
+  uploadCard.style.display  = 'none';
+  loadingCard.style.display = 'block';
+  errorBox.style.display    = 'none';
+
+  const form = new FormData();
+  form.append('image', currentFile);
+
+  try {
+    const res  = await fetch('/predict', { method: 'POST', body: form });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showResults(data);
+  } catch(err) {
+    loadingCard.style.display = 'none';
+    uploadCard.style.display  = 'block';
+    errorBox.style.display    = 'block';
+    errorBox.textContent      = '⚠️ ' + (err.message || 'Something went wrong.');
+    predictBtn.disabled       = false;
+  }
+}
+
+function showResults(data) {
+  loadingCard.style.display = 'none';
+
+  // Hero
+  document.getElementById('result-thumb').src = previewURL;
+  document.getElementById('r-breed').textContent = data.label.replace(/_/g,' ');
+  document.getElementById('r-pct').textContent   = (data.confidence*100).toFixed(1) + '%';
+
+  // Confidence bar
+  setTimeout(() => {
+    document.getElementById('conf-fill').style.width = (data.confidence*100) + '%';
+  }, 80);
+
+  // Top 5
+  const top5 = data.top5 || [];
+  const maxConf = top5[0]?.confidence || 1;
+  document.getElementById('top5-list').innerHTML = top5.map((t, i) => `
+    <div class="breed-row">
+      <div class="breed-rank ${i===0?'gold':''}">${i+1}</div>
+      <div class="breed-name">${t.breed.replace(/_/g,' ')}</div>
+      <div class="breed-bar-wrap">
+        <div class="breed-bar" style="width:${(t.confidence/maxConf*100).toFixed(1)}%"></div>
+      </div>
+      <div class="breed-pct">${(t.confidence*100).toFixed(1)}%</div>
+    </div>
+  `).join('');
+
+  resultsCard.style.display = 'block';
+}
+
+function resetAll() {
+  resultsCard.style.display = 'none';
+  uploadCard.style.display  = 'block';
+  document.getElementById('conf-fill').style.width = '0%';
+  resetUpload();
+}
+</script>
+</body>
+</html>
